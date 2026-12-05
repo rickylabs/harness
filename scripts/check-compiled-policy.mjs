@@ -60,8 +60,8 @@ export function configuredIdentities() {
   return ids;
 }
 /**
- * Test files that named a configured identity before harness#846 made test TypeScript subject to
- * this check. Only the listed values are tolerated, and only in the listed file: a new test file, or
+ * Test, fixture and test-support files that named a configured identity before harness#846 made
+ * them subject to this check. Only the listed values are tolerated, and only in the listed file: a new test file, or
  * a new configured identity in one of these, fails. Each entry leaves with the code it tests.
  */
 const LEGACY_LOADER = 'Legacy v1/v2 routing-document loader tests (#271, #272); their documents are packages/routing/config/*.json. Leaves with that loader.';
@@ -76,6 +76,8 @@ export const TEST_BASELINE = [
   ...['dispatch.conformance', 'dispatch'].map(name => ({ file: `packages/subagents/src/${name}.test.ts`, values: ['gpt-5.6-sol', 'gpt-6-sol'], reason: SWARM_WIRE })),
   ...['route.uhp', 'uhp-harnesses', 'uhp-redact'].map(name => ({ file: `packages/subagents/src/${name}.test.ts`, values: ['claude-opus-5', 'claude-sonnet-5'], reason: SWARM_WIRE })),
   { file: 'packages/subagents/src/uhp-gate.test.ts', values: ['claude-sonnet-5'], reason: SWARM_WIRE },
+  ...['fixtures/uhp-provider', 'uhp-mock'].map(name => ({ file: `packages/subagents/src/${name}.ts`, values: ['claude-opus-5', 'claude-sonnet-5'], reason: SWARM_WIRE })),
+  { file: 'packages/telemetry/src/cli-test-support.ts', values: ['claude-opus-5'], reason: OBSERVED },
   ...['backfill/claude', 'backfill/index', 'diagnostics', 'public'].map(name => ({ file: `packages/telemetry/src/${name}.test.ts`, values: ['claude-opus-5'], reason: OBSERVED })),
   ...['backfill/codex', 'live', 'render'].map(name => ({ file: `packages/telemetry/src/${name}.test.ts`, values: ['gpt-5.6-sol'], reason: OBSERVED })),
 ];
@@ -131,9 +133,10 @@ function literal(node) {
   return (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isParenthesizedExpression(node)) && literal(node.expression);
 }
 export function scan(file, source, exceptions = allow, identities = modelIdentities(), configuredIds = configuredIdentities(), baseline = TEST_BASELINE) {
-  if (fixture(file) || /(?:^|\/)config\//.test(file)) return [];
   const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  if (isTest(file)) return scanTest(file, parsed, configuredIds, baseline);
+  // Compiled test, fixture and config TypeScript is exempt from the vocabulary checks below, never
+  // from configured identities (harness#846). JSON under test-fixtures/ is not TypeScript and is not scanned.
+  if (isTest(file) || fixture(file) || /(?:^|\/)config\//.test(file)) return scanTest(file, parsed, configuredIds, baseline);
   const problems = [];
   function visit(node) {
     if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) && modelShaped(node.text, identities)) {

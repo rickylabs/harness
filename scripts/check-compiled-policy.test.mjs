@@ -66,7 +66,13 @@ test('every model in the default routing document is a guarded identity', () => 
 // harness#846 review: test TypeScript is no longer exempt for the identities the repository configures.
 test('test TypeScript may not name a configured identity; synthetic strings and the listed baseline stay data', () => {
   const configured = new Set(['vendor-exact-v9', 'brand-*-pro']);
-  for (const file of ['packages/routing/src/tests/new.test.ts', 'packages/routing/src/new_test.ts']) {
+  for (const file of [
+    'packages/routing/src/tests/new.test.ts', 'packages/routing/src/new_test.ts',
+    // Compiled test files under a fixture or config path are not exempt (review round 2).
+    'packages/routing/src/fixtures/new.test.ts', 'packages/routing/test-fixtures/new.test.ts', 'packages/routing/config/new.test.ts',
+    // Nor is compiled non-test TypeScript under those paths.
+    'packages/routing/src/fixtures/support.ts', 'packages/routing/config/settings.ts',
+  ]) {
     for (const source of [
       'const row = { id: "vendor-exact-v9" };',
       'const pick = "brand-7.1-pro";',
