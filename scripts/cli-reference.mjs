@@ -36,6 +36,7 @@ const CORE_CLIS = [
   { bin: "harness-coordinator", pkg: "coordinator" },
   { bin: "harness-telemetry", pkg: "telemetry" },
   { bin: "harness-method", pkg: "method" },
+  { bin: "harness-config", pkg: "routing" },
 ];
 
 /** Paths from a page in `docs/reference/cli/` back to the repository root. */

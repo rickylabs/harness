@@ -1,0 +1,19 @@
+{
+  "$comment": "Rule 1 `latest` cases, shared semantics with NetScript's reader (rickylabs/netscript#2836). Model ids live here, not in test TypeScript. Each newestMatch case runs in both catalogue orders unless it sets orderSensitive.",
+  "newestMatch": [
+    { "name": "a trailing YYYYMMDD date is not read as a minor version: 4-6 beats 4-20250514", "glob": "claude-opus-*", "ids": ["claude-opus-4-20250514", "claude-opus-4-6"], "expected": "claude-opus-4-6" },
+    { "name": "on equal versions an undated alias beats a dated snapshot", "glob": "claude-opus-*", "ids": ["claude-opus-4-6-20260101", "claude-opus-4-6"], "expected": "claude-opus-4-6" },
+    { "name": "between two snapshots of the same version the newer date wins", "glob": "claude-opus-*", "ids": ["claude-opus-4-6-20260301", "claude-opus-4-6-20260101"], "expected": "claude-opus-4-6-20260301" },
+    { "name": "between two dated snapshots of a major version the newer date wins", "glob": "claude-opus-*", "ids": ["claude-opus-4-20250514", "claude-opus-4-20250101"], "expected": "claude-opus-4-20250514" },
+    { "name": "a gpt-*-sol pair compares numerically: 6.2 beats 6.1", "glob": "gpt-*-sol", "ids": ["gpt-6.1-sol", "gpt-6.2-sol"], "expected": "gpt-6.2-sol" },
+    { "name": "versions compare numerically, not as text: 6.10 beats 6.9", "glob": "gpt-*-sol", "ids": ["gpt-6.10-sol", "gpt-6.9-sol"], "expected": "gpt-6.10-sol" },
+    { "name": "a longer version that extends an equal one is newer: 5-5 beats 5", "glob": "claude-opus-*", "ids": ["claude-opus-5-5", "claude-opus-5"], "expected": "claude-opus-5-5" },
+    { "name": "the glob is anchored and its capture must be a version", "glob": "claude-opus-*", "ids": ["vendor/claude-opus-9", "claude-opus-latest", "claude-sonnet-9"], "expected": null },
+    { "name": "a suffix after the glob's literal tail does not match", "glob": "gpt-*-sol", "ids": ["gpt-6.1-sol-mini"], "expected": null }
+  ],
+  "isLatestGlob": [
+    { "glob": "claude-opus-*", "expected": true },
+    { "glob": "claude-opus", "expected": false },
+    { "glob": "*-*", "expected": false }
+  ]
+}
