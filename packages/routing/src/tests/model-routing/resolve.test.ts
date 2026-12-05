@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { validateRoutingPolicy, type RoutingPolicy } from "../../domain/model-routing/policy.js";
 import { resolveDispatch, type CatalogueEntry, type ModelDispatchRequest } from "../../domain/model-routing/resolve.js";
 import { selectDispatchTask, selectTask, type DispatchTaskRequest } from "../../domain/model-routing/select-task.js";
+import { catalogue as syntheticCatalogue, catalogueIds, servedId } from "../support/catalogue.js";
 
 const raw = (): Record<string, any> => JSON.parse(readFileSync(new URL("../../../defaults/routing.json", import.meta.url), "utf8"));
 function policyOf(value: unknown): RoutingPolicy {
@@ -14,15 +15,9 @@ function policyOf(value: unknown): RoutingPolicy {
 }
 const policy = policyOf(raw());
 
-/** Every default model served once; `down` lists ids that are listed but unavailable. */
-function catalogue(down: readonly string[] = [], extra: readonly CatalogueEntry[] = []): CatalogueEntry[] {
-  const rows: [string, string][] = [
-    ["gemini-4-neon", "antigravity"], ["gemini-4-hydrogen", "antigravity"], ["gemini-4-carbon", "antigravity"],
-    ["claude-opus-5", "anthropic"], ["claude-opus-5-5", "anthropic"], ["claude-sonnet-5", "anthropic"], ["claude-fable-5-2", "anthropic"],
-    ["gpt-6.1-sol", "codex"], ["gpt-6.2-astra", "codex"],
-  ];
-  return [...rows.map(([id, subscription]) => ({ id, subscription, available: !down.includes(id) })), ...extra];
-}
+/** The default models as a synthetic live catalogue; `down` names logical models listed but unavailable. */
+const catalogue = (down: readonly string[] = []): CatalogueEntry[] => syntheticCatalogue(policy, down);
+const id = (name: string) => servedId(policy, name);
 const request = (over: Partial<ModelDispatchRequest>): ModelDispatchRequest => ({ task: "default", phase: "build", catalogue: catalogue(), ...over });
 
 for (const [label, pace] of [
@@ -35,7 +30,7 @@ for (const [label, pace] of [
     const result = resolveDispatch(policy, request(pace === undefined ? {} : { pace }));
     assert.ok(result.ok);
     assert.equal(result.model, "neon");
-    assert.equal(result.modelId, "gemini-4-neon");
+    assert.equal(result.modelId, id("neon"));
     assert.equal(result.subscription, "antigravity");
     assert.deepEqual(result.skipped, []);
   });
@@ -45,35 +40,47 @@ test("on-pace skip: an on-pace step is skipped while its subscription is ahead o
   const result = resolveDispatch(policy, request({ pace: { antigravity: "ahead" } }));
   assert.ok(result.ok);
   assert.equal(result.model, "opus");
-  assert.equal(result.modelId, "claude-opus-5-5", "latest resolves to the newest matching catalogue id");
+  assert.equal(result.modelId, id("opus"), "latest resolves to the newest matching catalogue id");
   assert.deepEqual(result.skipped, [{ index: 0, model: "neon", reason: "ahead-of-pace" }]);
 });
 
 test("fallback past an unavailable model, and past one the catalogue does not list", () => {
-  const result = resolveDispatch(policy, request({ catalogue: catalogue(["gemini-4-neon"]).filter(row => !row.id.startsWith("claude-opus")) }));
+  const result = resolveDispatch(policy, request({ catalogue: catalogue(["neon"]).filter(row => !catalogueIds(policy, "opus").includes(row.id)) }));
   assert.ok(result.ok);
   assert.equal(result.model, "sol");
   assert.deepEqual(result.skipped.map(s => [s.model, s.reason]), [["neon", "unavailable"], ["opus", "not-in-catalogue"]]);
 });
 
+test("clarification 7: an unavailable newest latest match moves to the next chain step, never to an older id", () => {
+  // Neon is down; opus's newest catalogue id is down while an older id that also matches is up.
+  const [older, newest] = catalogueIds(policy, "opus");
+  const rows = catalogue(["neon"]).map(row => row.id === newest ? { ...row, available: false } : row);
+  assert.ok(rows.some(row => row.id === older && row.available), "the older match is available");
+  const result = resolveDispatch(policy, request({ catalogue: rows }));
+  assert.ok(result.ok);
+  assert.equal(result.model, "sol");
+  assert.notEqual(result.modelId, older);
+  assert.deepEqual(result.skipped.map(s => [s.model, s.reason]), [["neon", "unavailable"], ["opus", "unavailable"]]);
+});
+
 test("different-family first review after builder fallback: the actual builder's family decides", () => {
   // The builder fell back to sol (openai). The review chain is neon, opus, sol; neon is down.
-  const build = resolveDispatch(policy, request({ catalogue: catalogue(["gemini-4-neon", "claude-opus-5", "claude-opus-5-5"]) }));
+  const build = resolveDispatch(policy, request({ catalogue: catalogue(["neon", "opus"]) }));
   assert.ok(build.ok);
   assert.equal(build.family, "openai");
-  const review = resolveDispatch(policy, request({ phase: "review", builderFamily: build.family, catalogue: catalogue(["gemini-4-neon"]) }));
+  const review = resolveDispatch(policy, request({ phase: "review", builderFamily: build.family, catalogue: catalogue(["neon"]) }));
   assert.ok(review.ok);
   assert.equal(review.model, "opus");
   assert.equal(review.family, "anthropic");
   // And an anthropic builder skips opus for the first review.
-  const afterOpus = resolveDispatch(policy, request({ phase: "review", builderFamily: "anthropic", catalogue: catalogue(["gemini-4-neon"]) }));
+  const afterOpus = resolveDispatch(policy, request({ phase: "review", builderFamily: "anthropic", catalogue: catalogue(["neon"]) }));
   assert.ok(afterOpus.ok);
   assert.equal(afterOpus.model, "sol");
   assert.deepEqual(afterOpus.skipped.map(s => s.reason), ["unavailable", "same-family"]);
 });
 
 test("no different family available: the first review is refused, never downgraded", () => {
-  const result = resolveDispatch(policy, request({ phase: "review", builderFamily: "google", catalogue: catalogue(["claude-opus-5", "claude-opus-5-5", "gpt-6.1-sol"]) }));
+  const result = resolveDispatch(policy, request({ phase: "review", builderFamily: "google", catalogue: catalogue(["opus", "sol"]) }));
   assert.equal(result.ok, false);
   assert.ok(!result.ok && result.code === "no-different-family-available");
   assert.deepEqual(result.skipped.map(s => [s.model, s.reason]), [["neon", "same-family"], ["opus", "unavailable"], ["sol", "unavailable"]]);
@@ -126,15 +133,15 @@ test("a model in neverBlockSolelyOn may not block alone", () => {
 });
 
 test("subscription order picks the serving subscription; OpenRouter is the last resort and heavy-priced is refused", () => {
-  const relay = { id: "gemini-4-neon", subscription: "openrouter", available: true };
+  const relay = { id: id("neon"), subscription: "openrouter", available: true };
   const first = resolveDispatch(policy, request({ catalogue: [relay, ...catalogue()] }));
   assert.ok(first.ok && first.subscription === "antigravity");
-  const onlyRelay = resolveDispatch(policy, request({ catalogue: [relay, ...catalogue(["gemini-4-neon"])] }));
+  const onlyRelay = resolveDispatch(policy, request({ catalogue: [relay, ...catalogue(["neon"])] }));
   assert.ok(onlyRelay.ok && onlyRelay.subscription === "openrouter");
-  const heavy = resolveDispatch(policy, request({ catalogue: [{ ...relay, heavyPriced: true }, ...catalogue(["gemini-4-neon"])] }));
+  const heavy = resolveDispatch(policy, request({ catalogue: [{ ...relay, heavyPriced: true }, ...catalogue(["neon"])] }));
   assert.ok(heavy.ok && heavy.model === "opus");
   assert.equal(heavy.skipped[0]?.reason, "unavailable");
-  const unlisted = resolveDispatch(policy, request({ catalogue: [{ id: "gemini-4-neon", subscription: "elsewhere", available: true }] }));
+  const unlisted = resolveDispatch(policy, request({ catalogue: [{ id: id("neon"), subscription: "elsewhere", available: true }] }));
   assert.equal(unlisted.ok, false);
   assert.equal(unlisted.skipped[0]?.reason, "not-subscribed");
 });

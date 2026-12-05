@@ -10,6 +10,10 @@ that blob. Never edit it by hand. To move the pin, replace the file with NetScri
 commit and update this paragraph. The golden test requires the shipped `defaults/routing.json` to
 equal its `routing`.
 
+`latest-cases.json` holds the rule 1 `latest` cases: glob, catalogue ids, expected newest. They live
+in JSON because test TypeScript may not name a configured model identity; `check:compiled-policy`
+refuses one there.
+
 `matrix-table.0985265.json` and `matrix-catalog.0985265.json` were exported from a clean
 NetScript checkout at the full `sourceRevision` recorded in each fixture. They pin every
 workload/coordinator cell, ordered fallbacks, source catalog capability and transport priority.

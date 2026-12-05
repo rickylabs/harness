@@ -4,14 +4,16 @@
  * the repository, commit and blob. The shipped default `routing` must equal its `routing`, and the
  * resolver must walk the chains rickylabs/netscript#2801 §1 ratified for every task it declares.
  *
- * The live catalogue here is built from the fixture's own models, so no model id is written in code.
+ * The live catalogue is built from the fixture's own models (`../support/catalogue.ts`), so no model id
+ * is written in code.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { parseHarnessConfig, type HarnessConfig } from "../../domain/harness-config/config.js";
 import type { RoutingPhase, RoutingPolicy } from "../../domain/model-routing/policy.js";
-import { resolveDispatch, type CatalogueEntry, type ModelDispatchRequest } from "../../domain/model-routing/resolve.js";
+import { resolveDispatch, type ModelDispatchRequest } from "../../domain/model-routing/resolve.js";
+import { catalogue } from "../support/catalogue.js";
 
 const text = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 
@@ -33,17 +35,6 @@ const SECTION_1: Readonly<Record<string, readonly string[]>> = {
 };
 /** #2801 §1's subscription load-balancing order, OpenRouter strictly last. */
 const SECTION_1_SUBSCRIPTIONS = ["antigravity", "codex", "anthropic", "opencode-go", "github-copilot", "ollama", "openrouter"];
-/** Which subscription serves each family in this synthetic catalogue. */
-const SERVED_BY: Readonly<Record<string, string>> = { google: "antigravity", openai: "codex", anthropic: "anthropic" };
-
-/** One available row per model: its exact id, or a synthetic id its `latest` glob matches. */
-function catalogue(policy: RoutingPolicy, down: readonly string[] = []): CatalogueEntry[] {
-  return Object.values(policy.models).map(model => {
-    const id = model.id ?? model.latest!.replace("*", "9");
-    return { id, subscription: SERVED_BY[model.family]!, available: !down.includes(id) };
-  });
-}
-
 /** Resolve, take the served model down, resolve again: the order the resolver walks the chain. */
 function walk(policy: RoutingPolicy, task: string, phase: RoutingPhase): string[] {
   const down: string[] = [];
@@ -60,7 +51,7 @@ function walk(policy: RoutingPolicy, task: string, phase: RoutingPhase): string[
       return served;
     }
     served.push(result.model);
-    down.push(result.modelId);
+    down.push(result.model);
   }
 }
 
