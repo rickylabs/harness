@@ -1,8 +1,7 @@
-/** INTERIM compatibility aliases, #270: https://github.com/rickylabs/harness/issues/270.
- * Concrete IDs come only from the versioned fleet document.
+/**
+ * @deprecated Retired by harness#846: models live only in `harness.config.json` (`routing.models`)
+ * and in live discovery. This empty module remains because Orchid's divybot configuration check
+ * (`cmd/divybot/matrix_config.go`) requires `packages/routing/matrix/models.ts` to exist in its
+ * pinned Harness checkout. Nothing imports it. Remove it when Orchid drops that check.
  */
-import aliases from '../config/matrix-aliases.v1.json' with { type: 'json' };
-import { MATRIX_AUTHORITY } from './delegation-matrix.ts';
-export const ROUTING_MODEL_IDS: Readonly<Record<string, string>> = Object.freeze(Object.fromEntries(
-  Object.entries(aliases).map(([alias, entry]) => [alias, MATRIX_AUTHORITY.configuration.models[entry.model]!.launches[entry.launch]!.id]),
-));
+export {};

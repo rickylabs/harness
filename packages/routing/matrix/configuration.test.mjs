@@ -4,7 +4,6 @@ import { test } from 'node:test';
 import { parseRoutingDocument } from '../dist/load.js';
 import { configuredRoutingPolicy } from './routing-policy.ts';
 import { MATRIX_AUTHORITY, MODEL_CATALOG, isTransportAllowedForRole } from './delegation-matrix.ts';
-import { openRouterLauncherModelIds } from './openrouter-launcher-policy.ts';
 import { preflightWorkloadRoute } from './opencode-preflight.ts';
 
 const shippedText = readFileSync(new URL('../config/routing.fleet.v2.json', import.meta.url), 'utf8');
@@ -41,12 +40,11 @@ test('shipped runtime data passes the #271 whole-document loader and stays immut
   assert.equal(Object.isFrozen(MODEL_CATALOG), true);
 });
 
-test('two disjoint #271 documents replace cells, families, concrete IDs and launcher approvals wholesale', async () => {
+test('two disjoint #271 documents replace cells, families and concrete IDs wholesale', async () => {
   const policies = ['alpha', 'beta'].map(prefix => configuredRoutingPolicy(loaded(custom(prefix), prefix)));
   for (const [index, prefix] of ['alpha', 'beta'].entries()) {
     const policy = policies[index];
     assert.deepEqual(Object.keys(policy.authority.catalog), [`${prefix}_writer`, `${prefix}_critic`]);
-    assert.deepEqual(Object.keys(openRouterLauncherModelIds(policy.authority)), [`${prefix}Critic`]);
     assert.equal(policy.resolveWorkloadRoute({ tier: `${prefix}_tier`, role: 'writing', worktree: '.' }).model, `${prefix}-writer-wire`);
     const request = { tier: `${prefix}_tier`, role: 'review', generatorModel: `${prefix}_writer`, worktree: '.' };
     const result = await preflightWorkloadRoute(request, { authority: policy.authority,

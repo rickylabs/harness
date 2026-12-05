@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/rickylabs/harness/main/schemas/harness.config.v1.json",
+  "title": "harness.config.json v1",
+  "description": "The one repository file Harness and Cockpit read (harness#846, Amendment 2). Strict JSON at the repository root. Cross-references this schema cannot express are enforced by `harness-config validate`: unknown role or model references, `iterate` naming a role other than `review.iterativeRole`, a missing `routing.tasks.default`, overlapping task `labels`, and gates naming unknown commands.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "routing"],
+  "properties": {
+    "$schema": { "type": "string", "minLength": 1, "description": "Editor help only. The one string allowed to be a URL." },
+    "version": { "const": 1, "description": "Schema version of this file; the only version field (rule 9)." },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/text", "description": "Defaults to the repository name." },
+        "description": { "$ref": "#/$defs/text" }
+      }
+    },
+    "commands": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "The repository's own verification commands, by name.",
+      "additionalProperties": { "$ref": "#/$defs/text" }
+    },
+    "gates": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Each gate lists command names that must pass; every name must exist in `commands` (rule 11).",
+      "additionalProperties": { "$ref": "#/$defs/names" }
+    },
+    "routing": { "$ref": "#/$defs/routing" },
+    "extensions": {
+      "type": "object",
+      "description": "One object per tool, owned by that tool. Harness checks only that each has a `version` (rule 13).",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["version"],
+        "properties": { "version": { "$ref": "#/$defs/positiveInteger" } }
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "not": { "pattern": "^(?:/|~|[A-Za-z]:[\\\\/])|://" },
+      "description": "Nothing machine-local (rule 12): no leading `/`, `~` or drive letter, and no `://`."
+    },
+    "names": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/text" } },
+    "positiveInteger": { "type": "integer", "minimum": 1 },
+    "routing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["models", "roles", "tasks", "review", "subscriptions", "openrouter", "override"],
+      "description": "The model-routing v1 policy (harness#846 §2), without its own version.",
+      "properties": {
+        "models": {
+          "type": "object",
+          "minProperties": 1,
+          "description": "Logical name to exactly one of `id` (exact) or `latest` (a glob with exactly one `*`, resolved against the live catalogue at dispatch).",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["family"],
+            "properties": {
+              "family": { "$ref": "#/$defs/text" },
+              "id": { "$ref": "#/$defs/text" },
+              "latest": { "allOf": [{ "$ref": "#/$defs/text" }, { "pattern": "^[^*]*\\*[^*]*$" }] }
+            },
+            "oneOf": [{ "required": ["id"] }, { "required": ["latest"] }]
+          }
+        },
+        "roles": {
+          "type": "object",
+          "minProperties": 1,
+          "description": "Ordered chains. A step is a model name or `{ model, when }`.",
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "oneOf": [
+                { "$ref": "#/$defs/text" },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["model"],
+                  "properties": { "model": { "$ref": "#/$defs/text" }, "when": { "const": "on-pace" } }
+                }
+              ]
+            }
+          }
+        },
+        "tasks": {
+          "type": "object",
+          "required": ["default"],
+          "description": "Only `default` is required. `labels` select a task type (rule 10).",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "anyOf": [{ "required": ["build"] }, { "required": ["review"] }, { "required": ["iterate"] }, { "required": ["finalReview"] }],
+            "properties": {
+              "build": { "$ref": "#/$defs/text" },
+              "review": { "$ref": "#/$defs/text" },
+              "iterate": { "$ref": "#/$defs/text" },
+              "finalReview": { "$ref": "#/$defs/text" },
+              "labels": { "$ref": "#/$defs/names" }
+            }
+          }
+        },
+        "review": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["firstReview", "iterativeRole", "maxIterativeRounds", "escalateAtRounds", "neverBlockSolelyOn"],
+          "properties": {
+            "firstReview": { "const": "opposite-family" },
+            "iterativeRole": { "$ref": "#/$defs/text" },
+            "maxIterativeRounds": { "$ref": "#/$defs/positiveInteger" },
+            "escalateAtRounds": { "$ref": "#/$defs/positiveInteger" },
+            "neverBlockSolelyOn": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/text" } }
+          }
+        },
+        "subscriptions": { "$ref": "#/$defs/names" },
+        "openrouter": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["lastResort", "allowHeavyPriced"],
+          "properties": { "lastResort": { "type": "boolean" }, "allowHeavyPriced": { "type": "boolean" } }
+        },
+        "override": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["scopes", "autoApprove", "evidence", "locked"],
+          "properties": {
+            "scopes": { "type": "array", "uniqueItems": true, "items": { "enum": ["project", "run"] } },
+            "autoApprove": { "type": "boolean" },
+            "evidence": { "const": "worklog" },
+            "locked": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/text" } }
+          }
+        }
+      }
+    }
+  }
+}

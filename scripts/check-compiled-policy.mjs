@@ -25,8 +25,13 @@ const allow = [
   { file: 'packages/telemetry/src/cli-test-support.ts', identifiers: ['model', 'effort'], reason: 'Test-only CLI fixture support split out of cli.test.ts under the line cap (#654); imported only by *.test.ts, not exported from index.ts.' },
   { file: 'packages/telemetry/src/backfill/claude.ts', identifiers: ['harness'], reason: 'Observed provider inference, owned by E9 (#39), not routing policy.' },
 ];
-/** Model identities are configuration data, including compatibility aliases; comments are never parsed as literals. */
-function modelIdentities() {
+/**
+ * Model identities are configuration data, including compatibility aliases; comments are never parsed
+ * as literals. The default `routing` section (harness#846) contributes its exact ids and its `latest`
+ * globs: a glob stays in the set as written, and any literal it would resolve to is refused (rule 7).
+ */
+export const DEFAULT_ROUTING = 'packages/routing/defaults/routing.json';
+export function modelIdentities() {
   const ids = new Set();
   for (const name of readdirSync('packages/routing/config').filter(name => name.endsWith('.json'))) {
     const value = JSON.parse(readFileSync(join('packages/routing/config', name), 'utf8'));
@@ -36,11 +41,18 @@ function modelIdentities() {
     }
     for (const alias of Object.values(value.aliases ?? {})) if (typeof alias === 'string') ids.add(alias);
   }
+  for (const model of Object.values(JSON.parse(readFileSync(DEFAULT_ROUTING, 'utf8')).models)) {
+    for (const id of [model.id, model.latest]) if (typeof id === 'string') ids.add(id);
+  }
   return ids;
 }
+/** A `latest` glob as an anchored pattern: its one `*` stands for one or more characters. */
+const globPattern = glob => new RegExp(`^${glob.split('*').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+')}$`);
 function modelShaped(value, ids) {
   value = value.replace(/^\/+/, ''); // Template tails can begin with the dynamic provider's slash.
   if (ids.has(value)) return true;
+  const globs = [...ids].filter(id => id.includes('*'));
+  if (globs.some(glob => globPattern(glob).test(value.split('/').at(-1)))) return true;
   if (!/^[a-zA-Z][a-zA-Z0-9._/-]{0,255}$/.test(value) || /\.(?:ts|js|mjs|json|md)$/.test(value)) return false;
   const leaf = value.split('/').at(-1);
   const stem = leaf.split(/[-_]/)[0];

@@ -105,6 +105,16 @@ export interface DispatchRequest {
   readonly tier?: string;
   /** Orchid matrix role, in its canonical underscore spelling. */
   readonly role?: string;
+  /**
+   * The task type this dispatch runs, by name from the repository's `routing.tasks` (harness#846,
+   * `harness.config.json`). Optional and additive: absent means the task is selected by the issue's
+   * labels, then `default`. Whether the name is declared is checked against the repository policy at
+   * dispatch time by `@rickylabs/routing`'s `selectDispatchTask`; this module checks only its shape.
+   *
+   * It is not written to the `/swarm` block: divybot binds no `task` key, so it would be dropped
+   * as an unknown key. The task decides the route Harness resolves into `model` and `effort`.
+   */
+  readonly task?: string;
   readonly model?: string;
   readonly effort?: string;
   /**
@@ -718,6 +728,9 @@ export function validateDispatch(request: DispatchRequest): readonly string[] {
 
   if ((request.tier === undefined) !== (request.role === undefined)) {
     problems.push("tier and role must be supplied together for a matrix route");
+  }
+  if (request.task !== undefined && (request.task === "" || goTrimSpace(request.task) !== request.task || /\s/.test(request.task))) {
+    problems.push(`task ${JSON.stringify(request.task)} is not a task name from routing.tasks`);
   }
 
   if (request.model === undefined || goTrimSpace(request.model) === "") {

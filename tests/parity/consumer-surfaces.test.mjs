@@ -88,6 +88,14 @@ for (const [path, groups] of MATRIX_SURFACES) {
   });
 }
 
+// orchid's cmd/divybot/matrix_config.go refuses a pinned checkout unless each of these is a regular
+// file. models.ts is an empty deprecated stub kept for this check alone (harness#846).
+test("orchid: the matrix source files divybot's configuration check stats exist", () => {
+  for (const name of ["delegation-matrix.ts", "routing-policy.ts", "contract.ts", "models.ts", "versions.ts", "cli/delegation-matrix-table.ts"]) {
+    assert.ok(existsSync(join(root, MATRIX, name)), `${ORCHID}: matrix_config.go requires ${MATRIX}/${name}; it is missing`);
+  }
+});
+
 // orchid's matrix-bridge.ts spawns this exact argv from the checkout root, under Deno, with no
 // config file, and reads at most 1 MiB of stdout. The CLI calls Deno.args, so Node cannot run it.
 const TABLE_CLI = `${MATRIX}/cli/delegation-matrix-table.ts`;
@@ -182,18 +190,32 @@ test("orchid: every profile the routing matrix can select has valid frontmatter"
   assert.deepEqual(problems, [], problems.map(p => `${ORCHID}: profilePath() profiles/${p.path} ${p.field} ${p.code}`).join("\n"));
 });
 
-// Group 5: the canonical CLIs resolve from a package bin and exit 0 on --help. Output unread.
+// Group 5: harness.config.json (harness#846, Amendment 2). Consumer repositories (NetScript first)
+// point `$schema` at this path on main and run `harness-config validate`; Cockpit imports the validator.
+test("consumers: the harness.config.json schema sits at its $schema path and the validator is exported", async () => {
+  const routing = await load("packages/routing/dist/index.js");
+  assertExports("consumers", "@rickylabs/routing", routing, {
+    ...kinds("function", "parseHarnessConfig validateHarnessConfig validateRoutingPolicy selectTask resolveDispatch applyOverride newestMatch"),
+    ...kinds("string", "HARNESS_CONFIG_FILE HARNESS_CONFIG_SCHEMA_URL"),
+  });
+  const path = new URL(routing.HARNESS_CONFIG_SCHEMA_URL).pathname.split("/").slice(4).join("/");
+  assert.equal(path, "schemas/harness.config.v1.json", "consumers: $schema no longer points at schemas/harness.config.v1.json on main");
+  const schema = JSON.parse(readFileSync(join(root, path), "utf8"));
+  assert.equal(schema.$id, routing.HARNESS_CONFIG_SCHEMA_URL, "consumers: the schema $id and the $schema URL init writes disagree");
+});
+
+// Group 6: the canonical CLIs resolve from a package bin and exit 0 on --help. Output unread.
 const manifests = readdirSync(join(root, "packages"))
   .filter(dir => existsSync(join(root, "packages", dir, "package.json")))
   .map(dir => ({ dir, manifest: JSON.parse(readFileSync(join(root, "packages", dir, "package.json"), "utf8")) }));
-for (const name of ["harness-board", "harness-coordinator", "harness-forge", "harness-telemetry"]) {
-  test(`orchid: ${name} resolves from a package bin and exits 0 on --help`, () => {
+for (const [consumer, name] of [[ORCHID, "harness-board"], [ORCHID, "harness-coordinator"], [ORCHID, "harness-forge"], [ORCHID, "harness-telemetry"], ["consumers", "harness-config"]]) {
+  test(`${consumer}: ${name} resolves from a package bin and exits 0 on --help`, () => {
     const owners = manifests.filter(({ manifest }) => typeof manifest.bin?.[name] === "string");
-    assert.equal(owners.length, 1, `${ORCHID}: expected exactly one packages/*/package.json to declare bin ${name}, found ${owners.length}`);
+    assert.equal(owners.length, 1, `${consumer}: expected exactly one packages/*/package.json to declare bin ${name}, found ${owners.length}`);
     const [{ dir, manifest }] = owners;
     const bin = join(root, "packages", dir, manifest.bin[name]);
     const run = spawnSync(process.execPath, [bin, "--help"], { stdio: "ignore", timeout: 15_000 });
     assert.ifError(run.error);
-    assert.equal(run.status, 0, `${ORCHID}: ${name} --help exited ${run.status}`);
+    assert.equal(run.status, 0, `${consumer}: ${name} --help exited ${run.status}`);
   });
 }

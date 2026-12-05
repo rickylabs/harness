@@ -7,6 +7,9 @@
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "harness-config": "./dist/adapters/cli/config.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -14,18 +17,20 @@
     },
     "./package.json": "./package.json",
     "./config/*.json": "./config/*.json",
+    "./defaults/*.json": "./defaults/*.json",
     "./matrix/*": "./matrix/*"
   },
   "files": [
     "dist",
     "config",
+    "defaults",
     "matrix",
     "src/discovery.ts"
   ],
   "scripts": {
     "build": "tsc -b",
     "typecheck": "tsc -b --emitDeclarationOnly",
-    "test": "tsc -b && node --test \"dist/**/*.test.js\" matrix/*.test.mjs",
+    "test": "tsc -b && node --test \"dist/**/*.test.js\" matrix/*.test.mjs \"tests/architecture/*.test.mjs\"",
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "dependencies": {

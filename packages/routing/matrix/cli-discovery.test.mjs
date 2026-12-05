@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { discoveredModels, validateCliDiscoverySnapshot } from './cli-discovery.ts';
 import { resolveWorkloadRoute } from './routing-policy.ts';
-import { preflightDiscoveredWorkloadRoute } from './cli-preflight.ts';
 import { routeLaunchability, assertRouteLaunchable, RouteLaunchError } from './launchability.ts';
 
 // Opus 5.5 leads simple implementation; withholding it keeps these Codex catalog fixtures on Sol.
@@ -55,26 +54,11 @@ test('unknown, stale, future, credential-bearing and declared catalogs cannot ad
   assert.equal(discoveredModels(agy, 'antigravity'), null);
 });
 
-test('generic preflight probes only the selected launcher and never falls through when its ID is unseen', async () => {
-  for (const req of [request(), request('architecture', 'implementation_evaluation'), request('simple', 'documentation')]) {
-    const selected = resolveWorkloadRoute(req); const seen = [];
-    const discover = async options => { seen.push(options); return snapshot(selected.agent, [selected.model]); };
-    const result = await preflightDiscoveredWorkloadRoute(req, { discover });
-    assert.equal(result.model, selected.model); assert.equal(result.launchability.status, 'launchable');
-    assert.deepEqual(seen.map(options => options.only), [[selected.agent === 'antigravity' ? 'agy' : selected.agent]]);
-    assert.deepEqual(seen.map(options => options.cwd), ['.']);
-    await assert.rejects(preflightDiscoveredWorkloadRoute(req, { discover: async () => snapshot(selected.agent, ['fixture-unseen-v99']) }),
-      refuses('launcher-model-absent', selected));
-  }
-});
-
-test('Claude version and login presence without model metadata leave its catalog unverified', async () => {
+test('Claude version and login presence without model metadata leave its catalog unverified', () => {
   const req = request('feature', 'plan'); const selected = resolveWorkloadRoute(req);
   assert.equal(selected.agent, 'claude');
   const discovery = snapshot(); discovery.launchers.claude.installed = 'yes';
   discovery.launchers.claude.version = '1.2.3'; discovery.launchers.claude.authenticated = 'yes';
   discovery.launchers.claude.sources = ['version', 'auth-status']; discovery.launchers.claude.problems = ['unsupported'];
   assert.equal(resolveWorkloadRoute({ ...req, launcherInventory: { discovery } }).launchability.status, 'unverified');
-  await assert.rejects(preflightDiscoveredWorkloadRoute(req, { discover: async () => discovery }),
-    refuses('launcher-catalog-unavailable', selected));
 });

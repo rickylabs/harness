@@ -1,0 +1,59 @@
+{
+  "source": {
+    "repository": "rickylabs/netscript",
+    "path": "harness.config.json",
+    "commit": null,
+    "interim": "Local fixture until NetScript merges harness.config.json. Its routing equals .harness/routing.json at rickylabs/netscript PR 2836 head 4f0f1179457373e300094634fbb807fd661fc135, without that file's version; project, commands and gates follow the Amendment 2 example. To pin: set commit to the merge SHA, delete interim, and replace config with the merged file."
+  },
+  "config": {
+    "$schema": "https://raw.githubusercontent.com/rickylabs/harness/main/schemas/harness.config.v1.json",
+    "version": 1,
+    "project": { "name": "netscript", "description": "One line about the repo" },
+    "commands": { "check": "deno task check", "test": "deno task test", "lint": "deno task lint", "fmt": "deno task fmt:check" },
+    "gates": { "beforeReview": ["check", "lint", "fmt"], "beforeReady": ["check", "test", "lint", "fmt"] },
+    "routing": {
+      "models": {
+        "neon":     { "family": "google",    "id": "gemini-4-neon" },
+        "hydrogen": { "family": "google",    "id": "gemini-4-hydrogen" },
+        "carbon":   { "family": "google",    "id": "gemini-4-carbon" },
+        "opus":     { "family": "anthropic", "latest": "claude-opus-*" },
+        "sonnet":   { "family": "anthropic", "latest": "claude-sonnet-*" },
+        "fable":    { "family": "anthropic", "latest": "claude-fable-*" },
+        "sol":      { "family": "openai",    "latest": "gpt-*-sol" },
+        "astra":    { "family": "openai",    "id": "gpt-6.2-astra" }
+      },
+      "roles": {
+        "builder":               [{ "model": "neon", "when": "on-pace" }, "opus", "sol"],
+        "complex_builder":       ["opus", "neon", "sol"],
+        "design":                ["opus", "astra"],
+        "standard_builder":      ["sol"],
+        "complex_reviewer":      ["neon", "opus", "sol"],
+        "iterative_reviewer":    ["hydrogen", "sonnet"],
+        "architecture_reviewer": ["carbon", "fable", "astra"]
+      },
+      "tasks": {
+        "default":      { "build": "builder",          "review": "complex_reviewer", "iterate": "iterative_reviewer" },
+        "standard":     { "build": "standard_builder", "review": "complex_reviewer", "iterate": "iterative_reviewer" },
+        "complex":      { "build": "complex_builder",  "review": "complex_reviewer", "iterate": "iterative_reviewer", "finalReview": "architecture_reviewer" },
+        "design":       { "build": "design",           "review": "complex_reviewer", "iterate": "iterative_reviewer" },
+        "architecture": { "build": "complex_builder",  "review": "architecture_reviewer", "iterate": "iterative_reviewer" },
+        "rfc":          { "review": "architecture_reviewer", "iterate": "iterative_reviewer" }
+      },
+      "review": {
+        "firstReview": "opposite-family",
+        "iterativeRole": "iterative_reviewer",
+        "maxIterativeRounds": 3,
+        "escalateAtRounds": 5,
+        "neverBlockSolelyOn": ["hydrogen"]
+      },
+      "subscriptions": ["antigravity", "codex", "anthropic", "opencode-go", "github-copilot", "ollama", "openrouter"],
+      "openrouter": { "lastResort": true, "allowHeavyPriced": false },
+      "override": {
+        "scopes": ["project", "run"],
+        "autoApprove": false,
+        "evidence": "worklog",
+        "locked": ["review.firstReview"]
+      }
+    }
+  }
+}

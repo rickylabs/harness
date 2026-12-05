@@ -1,22 +1,17 @@
 # @rickylabs/routing
 
-Load one explicit routing document, then ask immutable, configuration-first questions about model
-selection, admission and evaluator independence. Owned by E4 (#34), E11 step 1 (#271) and E11 step 2
-(#272).
+**Model routing is each repository's own [`harness.config.json`](docs/model-routing.md)** (harness#846):
+one strict-JSON file at the repository root, checked against
+[`schemas/harness.config.v1.json`](../../schemas/harness.config.v1.json) and by `harness-config validate`,
+whose `routing` section `resolveDispatch` resolves against the live model catalogue. No model id is
+written in code. [`docs/model-routing.md`](docs/model-routing.md) covers the file, the resolver, the
+override overlay and the CLI. The pinned fleet matrix in [`matrix/`](matrix/) is deprecated and frozen
+for its two remaining consumers; [its README](matrix/README.md) lists each file and who reads it.
 
-One loader accepts exactly two schema versions. Version 1 holds lane chains; version 2 holds the
-fleet shape — tiers by role, ordered candidates per cell, loop policies, coordinator scopes,
-provider precedence and per-launch effort evidence. There is no migration between them, no shape
-sniffing and no default: a version is read from the `schemaVersion` integer, and the version-1
-functions keep version-1 parameter types so a fleet document cannot reach a lane resolver.
-
-The legacy v1/v2 document loader remains configuration-first, with no missing-document fallback.
-The interim pinned fleet adapter for Orchid and Cockpit lives in [`matrix/`](matrix/), reading
-[versioned fleet data](config/routing.fleet.v2.json): a complete
-role × tier matrix, logical model catalog, route resolver, owner override and evaluator rules.
-Orchid and cockpit consumers use reviewed immutable source pins; their exact selected revisions
-and live activation are consumer facts. The packaged
-[v1 compatibility transcription](config/routing.v1.json) does not establish current fleet parity.
+The rest of this page is the legacy routing-document loader, which accepts exactly two schema
+versions: version 1 holds lane chains, version 2 the fleet shape. There is no migration between them,
+no shape sniffing and no default: a version is read from the `schemaVersion` integer. The packaged
+[v1 compatibility transcription](config/routing.v1.json) is still read by Cockpit from `main`.
 
 ## Loading and provenance
 

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { scan } from './check-compiled-policy.mjs';
+import { readFileSync } from 'node:fs';
+import { DEFAULT_ROUTING, modelIdentities, scan } from './check-compiled-policy.mjs';
 const ids = new Set(['vendor/native-engine-v9', 'engine_v9']);
 test('model identities cannot hide in aliases, arrays, computed keys or defaults', () => {
   for (const source of [
@@ -40,4 +41,24 @@ test('OpenCode route metadata vocabulary cannot become a compiled routing defaul
     'const route = { effort: "high" };',
     'const source = { model: "opencode.message.futureField" };',
   ]) assert.ok(scan(file, source, undefined, ids).length > 0, source);
+});
+
+// harness#846 deliverable 8: a `latest` glob in the default routing refuses every literal it would resolve to.
+test('a latest glob refuses any literal it would resolve to, including the glob itself', () => {
+  const globs = new Set(['vendor-engine-*', 'brand-*-pro']);
+  for (const source of [
+    'export const PICK = "vendor-engine-next";',
+    'export const PICK = "vendor-engine-*";',
+    'export const PICK = "brand-7.1-pro";',
+    'export const PICK = `${provider}/vendor-engine-next`;',
+  ]) assert.ok(scan('packages/routing/src/new.ts', source, [], globs).length > 0, source);
+  for (const source of ['export const PICK = "vendor-enginex";', 'export const PICK = "brand-pro";']) {
+    assert.deepEqual(scan('packages/routing/src/new.ts', source, [], globs), [], source);
+  }
+});
+test('every model in the default routing document is a guarded identity', () => {
+  const ids = modelIdentities();
+  const models = Object.values(JSON.parse(readFileSync(DEFAULT_ROUTING, 'utf8')).models);
+  assert.ok(models.length > 0, 'the default routing document declares no models');
+  for (const model of models) assert.ok(ids.has(model.id ?? model.latest), `${model.id ?? model.latest} is not guarded`);
 });

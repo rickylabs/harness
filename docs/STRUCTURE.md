@@ -11,7 +11,9 @@ package into this shape.
 ```text
 packages/
   contracts/            published @rickylabs/harness-contracts: shapes only, no logic
-  routing/              matrix + model catalog (config + discovery); matrix/ is read by orchid
+  routing/              harness.config.json loader + model-routing resolver (bin harness-config), discovery;
+                        matrix/ is deprecated, frozen for orchid and cockpit
+schemas/                published JSON Schemas (harness.config.v1.json), linked from each repo's $schema
   subagents/            dispatch + route grammar (src/route.ts, src/dispatch.ts read by atelier-cockpit)
   coordinator/          run lifecycle
   governance/           admissions, capacity, spend (done, rearch(7) #655)
@@ -48,7 +50,9 @@ same change and names the consumer that must follow.
 | --- | --- | --- |
 | contracts package exports `.`, `./server`, `./route` | `packages/contracts/package.json` | atelier-cockpit |
 | native dispatch and teardown evidence | `packages/hosts/orchid/mod.ts` | atelier-cockpit pinned reader |
-| delegation matrix | `packages/routing/matrix/delegation-matrix.ts` | orchid, atelier-cockpit |
+| repository config schema, at its `$schema` URL on `main` | `schemas/harness.config.v1.json` | atelier-cockpit, netscript, every repo's editor |
+| repository config validator and model-routing resolver | `@rickylabs/routing` (`parseHarnessConfig`, `validateHarnessConfig`, `selectTask`, `selectDispatchTask`, `resolveDispatch`, `applyOverride`, `newestMatch`) | atelier-cockpit |
+| delegation matrix (deprecated, frozen; [list](../packages/routing/matrix/README.md)) | `packages/routing/matrix/delegation-matrix.ts` | orchid, atelier-cockpit |
 | routing policy | `packages/routing/matrix/routing-policy.ts` | orchid, atelier-cockpit |
 | matrix contract | `packages/routing/matrix/contract.ts` | orchid |
 | opencode preflight | `packages/routing/matrix/opencode-preflight.ts` | orchid |
@@ -60,7 +64,7 @@ same change and names the consumer that must follow.
 | route grammar, dispatch, go grammar | `packages/subagents/src/{route,dispatch,go-grammar}.ts` | atelier-cockpit |
 | governance read model | `packages/contracts/src/governance-read.ts` | atelier-cockpit |
 | agent profiles | `profiles/<name>.md` | orchid |
-| CLIs | `harness-board`, `harness-coordinator`, `harness-forge`, `harness-telemetry` | operators, orchid |
+| CLIs | `harness-board`, `harness-coordinator`, `harness-forge`, `harness-telemetry`, `harness-config` | operators, orchid |
 
 `packages/subagents/src/route.ts` and `dispatch.ts` stay self-contained: no new imports.
 Contracts changes are additive.
