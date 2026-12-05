@@ -79,6 +79,15 @@ test("no different family available: the first review is refused, never downgrad
   assert.deepEqual(result.skipped.map(s => [s.model, s.reason]), [["neon", "same-family"], ["opus", "unavailable"], ["sol", "unavailable"]]);
 });
 
+test("every review round, not only the first, steps past a same-family entry to the next one", () => {
+  // The review chain is neon, opus, sol. A google builder: neon is same-family and available.
+  const second = resolveDispatch(policy, request({ phase: "review", builderFamily: "google", rounds: { reviews: 1, iterations: 1 } }));
+  assert.ok(second.ok);
+  assert.equal(second.model, "opus");
+  assert.deepEqual(second.skipped, [{ index: 0, model: "neon", reason: "same-family" }]);
+  assert.equal(second.rounds?.round, 3);
+});
+
 test("a review needs the builder's family", () => {
   const result = resolveDispatch(policy, request({ phase: "review" }));
   assert.ok(!result.ok && result.code === "builder-family-required");

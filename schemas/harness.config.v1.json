@@ -32,7 +32,7 @@
     "routing": { "$ref": "#/$defs/routing" },
     "extensions": {
       "type": "object",
-      "description": "One object per tool, owned by that tool. Harness checks only that each has a `version` (rule 13).",
+      "description": "One object per tool, owned by that tool. Harness checks only that each has a `version` (rule 13), and that no string inside it is machine-local (rule 12, enforced by `harness-config validate`).",
       "additionalProperties": {
         "type": "object",
         "required": ["version"],

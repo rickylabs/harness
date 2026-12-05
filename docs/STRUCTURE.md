@@ -66,7 +66,9 @@ same change and names the consumer that must follow.
 | agent profiles | `profiles/<name>.md` | orchid |
 | CLIs | `harness-board`, `harness-coordinator`, `harness-forge`, `harness-telemetry`, `harness-config` | operators, orchid |
 
-`packages/subagents/src/route.ts` and `dispatch.ts` stay self-contained: no new imports.
+`packages/subagents/src/route.ts` and `dispatch.ts` stay self-contained: no new imports. That is why
+`dispatch.ts` stays over the line cap until Cockpit stops reading it by raw URL
+([ADR 0007](decisions/0007-dispatch-line-cap-exception.md)).
 Contracts changes are additive.
 
 ## Where things go

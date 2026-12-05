@@ -131,6 +131,19 @@ test("rule 13: an extension that is not an object is refused", () => {
   refused(validateHarnessConfig({ ...config(), extensions: { cockpit: 1 } }), "wrong-type", "extensions[0]");
 });
 
+test("rule 13: keys inside an extension belong to the tool, at any depth; only version is required", () => {
+  const file = config();
+  file.extensions = { cockpit: { version: 2, mode: "strict", lanes: { fast: { order: [1, { note: "tool-owned" }] } } } };
+  assert.equal(validateHarnessConfig(file).ok, true, JSON.stringify(validateHarnessConfig(file)));
+});
+
+test("rule 8 stops at extensions: an unknown key deep in a harness-owned section is still refused", () => {
+  const file = config();
+  file.extensions = { cockpit: { version: 1, free: { form: true } } };
+  file.routing.review.surprise = true;
+  refused(validateHarnessConfig(file), "unknown-key", `routing.review[${keyIndex(file.routing.review, "surprise")}]`);
+});
+
 test("refusals name codes and structural paths, never document values", () => {
   const file = config();
   file.routing.models["secret-looking-name"] = { family: "x", id: "a", latest: "b-*" };

@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { RepositoryFiles } from "../../ports/repository-files.js";
 import { applyConfigInit, planConfigInit, validateConfig } from "../../application/harness-config.js";
+import { ROUTING_KEYS } from "../../domain/model-routing/policy.js";
 
 const defaultText = readFileSync(new URL("../../../defaults/routing.json", import.meta.url), "utf8");
 const defaults = JSON.parse(defaultText);
@@ -39,6 +40,7 @@ test("new repository: init plans create, and the dry run writes nothing", async 
   const written = JSON.parse(repo.files.get("harness.config.json")!);
   assert.equal(written.version, 1);
   assert.deepEqual(written.routing, defaults);
+  assert.deepEqual(Object.keys(written.routing).sort(), [...ROUTING_KEYS].sort(), "init writes every required routing section");
   assert.equal((await validateConfig(repo)).ok, true);
 });
 

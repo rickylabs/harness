@@ -20,7 +20,7 @@
   },
   "tasks": {
     "default":      { "build": "builder",          "review": "complex_reviewer", "iterate": "iterative_reviewer" },
-    "standard":     { "build": "standard_builder", "review": "complex_reviewer", "iterate": "iterative_reviewer" },
+    "standard":     { "build": "standard_builder", "review": "complex_reviewer", "iterate": "iterative_reviewer", "labels": ["type:chore", "type:docs"] },
     "complex":      { "build": "complex_builder",  "review": "complex_reviewer", "iterate": "iterative_reviewer", "finalReview": "architecture_reviewer" },
     "design":       { "build": "design",           "review": "complex_reviewer", "iterate": "iterative_reviewer" },
     "architecture": { "build": "complex_builder",  "review": "architecture_reviewer", "iterate": "iterative_reviewer" },

@@ -109,10 +109,30 @@ run that only says what it would do. `--apply` writes the file.
 `.harness/routing.json` when present, and never read them. The flags and exit codes are on the
 [generated reference page](../../../docs/reference/cli/harness-config.md).
 
+## v1 clarifications
+
+The answers to the questions raised while implementing v1, ratified on harness#846. They are part
+of v1.
+
+1. **`finalReview`** walks its role's chain in order, with no family constraint.
+2. **Every `review` dispatch**, not only the first, needs a family different from the builder that
+   actually ran. A same-family entry is skipped and the next entry is tried. The review is refused only
+   when no entry of a different family remains.
+3. **Rule 12 applies inside `extensions`.** A committed file never holds machine-local values.
+4. **Unknown keys are refused at every depth of the harness-owned sections.** Inside
+   `extensions.<tool>`, only `version` is required, and any other key belongs to the tool (rule 13).
+5. **Every `routing` section is required**, and `labels`, when present, must be nonempty.
+   `harness-config init` writes every required section.
+6. **Pace is judged on the subscription that serves the step**, not on every subscription that lists
+   the model.
+7. **`latest` picks the newest matching id first.** If that id is unavailable, the chain moves to its
+   next step, never to an older id.
+8. **A subscription that is not listed in `subscriptions` is never used.**
+
 ## The golden fixture
 
 [`test-fixtures/netscript-golden.json`](../test-fixtures/netscript-golden.json) is NetScript's root
-`harness.config.json`, and the default routing must equal its `routing`. Until NetScript's change
-merges, the fixture carries the same routing values with `commit: null` and an `interim` note. Pinning
-it to the merge is a one-file change: set `commit` to the merge SHA, delete `interim`, and replace
-`config` with the merged file. The test refuses any other combination.
+`harness.config.json`, byte-for-byte, at the commit that merged it. The repository, commit and blob are
+recorded in [`test-fixtures/README.md`](../test-fixtures/README.md). The golden test requires three
+things: the strict validator accepts the file, the shipped default routing equals its `routing`, and
+the resolver walks the chains rickylabs/netscript#2801 §1 ratified for every task and phase it routes.
